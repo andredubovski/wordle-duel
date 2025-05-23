@@ -29,111 +29,255 @@
       line-height: 60px;
       z-index: 10;
     }
+    .controls {
+      position: absolute;
+      bottom: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 10px;
+      z-index: 10;
+    }
+    .controls button {
+      padding: 10px 20px;
+      font-size: 18px;
+      background-color: #444;
+      color: white;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    .controls button:hover {
+      background-color: #666;
+    }
+    #gameOverMessage {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 36px;
+      background-color: rgba(0, 0, 0, 0.7);
+      padding: 20px 40px;
+      border-radius: 10px;
+      display: none;
+      z-index: 20;
+    }
+
+    /* —— HIDE CONTROLS ON MOBILE —— */
+    @media (max-width: 768px) {
+      .controls { display: none; }
+    }
   </style>
 </head>
 <body>
-  <div id="bag">Next: <span id="queue"></span></div>
+  <div id="bag">
+    <span id="score">Score: 0</span>
+    <span style="margin: 0 30px">Next: <span id="queue"></span></span>
+    <span id="highScore">High Score: 0</span>
+  </div>
   <canvas id="gameCanvas"></canvas>
+  <div class="controls">
+    <button id="leftBtn">←</button>
+    <button id="rotateBtn">⤾</button>
+    <button id="rightBtn">→</button>
+    <button id="dropBtn">↓</button>
+  </div>
+  <div id="gameOverMessage">Game Over</div>
+
   <script>
     const canvas = document.getElementById("gameCanvas");
-    const ctx = canvas.getContext("2d");
-    const queueElement = document.getElementById("queue");
-    const width = window.innerWidth;
+    const ctx    = canvas.getContext("2d");
+    const queueElement     = document.getElementById("queue");
+    const scoreElement     = document.getElementById("score");
+    const highScoreElement = document.getElementById("highScore");
+    const gameOverMessage  = document.getElementById("gameOverMessage");
+
+    const width  = window.innerWidth;
     const height = window.innerHeight;
-    canvas.width = width;
+    canvas.width  = width;
     canvas.height = height;
 
     const tileSize = 40;
-    const cols = Math.floor(width / tileSize);
-    const rows = Math.floor(height / tileSize);
+    const cols = Math.floor(width  / tileSize);
+    const rows = 2;   // <-- only two rows
+
+    // grid holds letters or null
     const grid = Array.from({ length: rows }, () => Array(cols).fill(null));
+    // colorMap holds per-cell coloring for the bottom row highlight
+    const colorMap = Array.from({ length: rows }, () => Array(cols).fill(null));
+
+    let score     = 0;
+    let highScore = 0;
+    let gameOver  = false;
+    let pause     = false;
 
     const frequencyMap = {
-      A: 13, E: 18, I: 12, O: 11, R: 9, T: 9, N: 8, D: 6, S: 6, U: 6,
-      L: 5, G: 4, C: 3, F: 3, H: 3, J: 2, K: 2, M: 3, P: 3, Q: 2,
-      V: 3, W: 3, X: 2, Y: 3, B: 3, Z: 2
+      A:13,E:18,I:12,O:11,R:9,T:9,N:8,D:6,S:6,U:6,
+      L:5,G:4,C:3,F:3,H:3,J:2,K:2,M:3,P:3,Q:2,
+      V:3,W:3,X:2,Y:3,B:3,Z:2
     };
-
     const letterBag = [];
-    for (const [letter, freq] of Object.entries(frequencyMap)) {
-      for (let i = 0; i < freq; i++) letterBag.push(letter);
-    }
+    for (const [L,f] of Object.entries(frequencyMap))
+      for (let i=0;i<f;i++) letterBag.push(L);
 
     function randomLetter() {
-      return letterBag[Math.floor(Math.random() * letterBag.length)];
+      return letterBag[Math.floor(Math.random()*letterBag.length)];
     }
 
-    let queue = Array.from({ length: 12 }, () => randomLetter());
+    let queue   = Array.from({ length: 12 }, () => randomLetter());
     let current = null;
     let dropInterval = 500;
     let lastDropTime = Date.now();
 
-    function spawnTile() {
-      const col = Math.floor(cols / 2);
-      const letter = queue.shift();
-      queue.push(randomLetter());
-      updateQueueDisplay();
-      current = { row: 0, col, letter };
-    }
+    // load SOWPODS
+    let dictionary = new Set();
+    fetch('sowpods.txt')
+      .then(r => r.text())
+      .then(txt => {
+        txt.split('\n').forEach(w=>{
+          if (w.trim()) dictionary.add(w.trim().toUpperCase());
+        });
+      });
 
     function updateQueueDisplay() {
       queueElement.textContent = queue.join(" ");
     }
 
-    function isValidMove(row, col) {
-      return row >= 0 && row < rows && col >= 0 && col < cols && grid[row][col] === null;
+    function spawnTile() {
+      const col = Math.floor(cols/2);
+      if (!isValidMove(0, col)) {
+        // no room to spawn → true game over
+        gameOver = true;
+        gameOverMessage.style.display = 'block';
+        return;
+      }
+      const letter = queue.shift();
+      queue.push(randomLetter());
+      updateQueueDisplay();
+      current = { row:0, col, letter };
+    }
+
+    function isValidMove(r,c) {
+      return r>=0 && r<rows && c>=0 && c<cols && grid[r][c]===null;
     }
 
     function placeTile() {
-      if (current) {
-        grid[current.row][current.col] = current.letter;
-        current = null;
+      grid[current.row][current.col] = current.letter;
+      current = null;
+    }
+
+    function scoreAndMarkBottomRow() {
+      const y = rows - 1;
+      const row = grid[y];
+      let groupStart = null;
+      // scan for letter runs
+      for (let x=0; x<=cols; x++) {
+        const hasLetter = x<cols && row[x];
+        if (hasLetter && groupStart===null) {
+          groupStart = x;
+        }
+        if ((!hasLetter || x===cols) && groupStart!==null) {
+          const end = x-1;
+          const word = row.slice(groupStart, end+1).join('');
+          const valid = word.length>=3 && dictionary.has(word);
+          if (valid) {
+            score += (word.length - 2);
+            if (score>highScore) highScore = score;
+          }
+          // color each letter cell
+          for (let i=groupStart; i<=end; i++) {
+            colorMap[y][i] = valid ? 'green' : 'red';
+          }
+          groupStart = null;
+        }
       }
+      // update UI
+      scoreElement.textContent     = 'Score: ' + score;
+      highScoreElement.textContent = 'High Score: ' + highScore;
+    }
+
+    function slideBottomRow() {
+      grid.splice(rows-1, 1);
+      colorMap.splice(rows-1, 1);
+      grid.unshift(Array(cols).fill(null));
+      colorMap.unshift(Array(cols).fill(null));
+    }
+
+    function handleRoundEnd() {
+      pause = true;
+      scoreAndMarkBottomRow();
+      // give a brief moment to see the coloring
+      setTimeout(()=>{
+        slideBottomRow();
+        pause = false;
+      }, 800);
     }
 
     function update() {
+      if (gameOver || pause) return;
+
       if (!current) {
         spawnTile();
       } else {
-        if (isValidMove(current.row + 1, current.col)) {
+        // try to go down
+        if (isValidMove(current.row+1, current.col)) {
           current.row++;
         } else {
-          placeTile();
+          // would land on an occupied cell:
+          if (current.row === 0) {
+            // hit the second row → end of round
+            placeTile();
+            handleRoundEnd();
+          } else {
+            // normal landing onto bottom row
+            placeTile();
+          }
         }
       }
     }
 
     function draw() {
-      ctx.clearRect(0, 0, width, height);
+      ctx.clearRect(0,0,width,height);
       ctx.font = "32px sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
 
-      for (let r = 0; r < rows; r++) {
-        for (let c = 0; c < cols; c++) {
+      // draw grid cells
+      for (let r=0; r<rows; r++) {
+        for (let c=0; c<cols; c++) {
           const letter = grid[r][c];
+          // background color: highlight if colorMap set
+          if (colorMap[r][c]) {
+            ctx.fillStyle = colorMap[r][c];
+          } else {
+            ctx.fillStyle = letter ? "#333" : "#1e1e1e";
+          }
+          const x = c*tileSize, y = r*tileSize;
+          ctx.fillRect(x,y,tileSize,tileSize);
+          ctx.strokeStyle = "#444";
+          ctx.beginPath();
+          ctx.moveTo(x,y);
+          ctx.lineTo(x,y+tileSize);
+          ctx.stroke();
+          ctx.strokeStyle = "#555";
+          ctx.strokeRect(x,y,tileSize,tileSize);
           if (letter) {
-            const x = c * tileSize + tileSize / 2;
-            const y = r * tileSize + tileSize / 2;
-            ctx.fillStyle = "#333";
-            ctx.fillRect(c * tileSize, r * tileSize, tileSize, tileSize);
-            ctx.strokeStyle = "#555";
-            ctx.strokeRect(c * tileSize, r * tileSize, tileSize, tileSize);
             ctx.fillStyle = "#fff";
-            ctx.fillText(letter, x, y);
+            ctx.fillText(letter, x+tileSize/2, y+tileSize/2);
           }
         }
       }
 
+      // draw the falling tile
       if (current) {
-        const x = current.col * tileSize + tileSize / 2;
-        const y = current.row * tileSize + tileSize / 2;
+        const x = current.col * tileSize;
+        const y = current.row * tileSize;
         ctx.fillStyle = "#444";
-        ctx.fillRect(current.col * tileSize, current.row * tileSize, tileSize, tileSize);
+        ctx.fillRect(x,y,tileSize,tileSize);
         ctx.strokeStyle = "#fff";
-        ctx.strokeRect(current.col * tileSize, current.row * tileSize, tileSize, tileSize);
+        ctx.strokeRect(x,y,tileSize,tileSize);
         ctx.fillStyle = "#fff";
-        ctx.fillText(current.letter, x, y);
+        ctx.fillText(current.letter, x+tileSize/2, y+tileSize/2);
       }
     }
 
@@ -147,20 +291,22 @@
       requestAnimationFrame(gameLoop);
     }
 
-    document.addEventListener("keydown", (e) => {
-      if (!current) return;
-      if (e.key === "ArrowLeft") {
-        if (isValidMove(current.row, current.col - 1)) {
-          current.col--;
-        }
-      } else if (e.key === "ArrowRight") {
-        if (isValidMove(current.row, current.col + 1)) {
-          current.col++;
-        }
-      } else if (e.key === "ArrowDown") {
-        update();
-        lastDropTime = Date.now();
-      }
+    // keyboard controls still work on desktop
+    function moveLeft()  { if (current && isValidMove(current.row, current.col-1)) current.col--; }
+    function moveRight() { if (current && isValidMove(current.row, current.col+1)) current.col++; }
+    function softDrop()  { update(); lastDropTime = Date.now(); }
+    function hardDrop()  { placeTile(); lastDropTime = Date.now(); }
+
+    document.getElementById("leftBtn").addEventListener("click",  moveLeft);
+    document.getElementById("rightBtn").addEventListener("click", moveRight);
+    document.getElementById("dropBtn").addEventListener("click",  softDrop);
+    document.getElementById("rotateBtn").addEventListener("click", hardDrop);
+    document.addEventListener("keydown", e => {
+      if (!current || gameOver) return;
+      if (e.key==="ArrowLeft")  moveLeft();
+      if (e.key==="ArrowRight") moveRight();
+      if (e.key==="ArrowDown")  softDrop();
+      if (e.key==="ArrowUp")    hardDrop();
     });
 
     updateQueueDisplay();
