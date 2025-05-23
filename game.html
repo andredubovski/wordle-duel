@@ -10,19 +10,21 @@
       padding: 0;
       overflow: hidden;
       height: 100%;
+      background-color: #121212;
+      color: white;
+      font-family: sans-serif;
     }
     canvas {
       display: block;
-      background-color: #f0f8ff;
+      background-color: #1e1e1e;
     }
     #bag {
       position: absolute;
       top: 0;
       width: 100%;
       height: 60px;
-      background: #6b4f28;
+      background: #333;
       text-align: center;
-      color: white;
       font-size: 24px;
       line-height: 60px;
       z-index: 10;
@@ -30,11 +32,12 @@
   </style>
 </head>
 <body>
-  <div id="bag">Letter Bag</div>
+  <div id="bag">Next: <span id="queue"></span></div>
   <canvas id="gameCanvas"></canvas>
   <script>
     const canvas = document.getElementById("gameCanvas");
     const ctx = canvas.getContext("2d");
+    const queueElement = document.getElementById("queue");
     const width = window.innerWidth;
     const height = window.innerHeight;
     canvas.width = width;
@@ -60,14 +63,21 @@
       return letterBag[Math.floor(Math.random() * letterBag.length)];
     }
 
+    let queue = Array.from({ length: 12 }, () => randomLetter());
     let current = null;
     let dropInterval = 500;
     let lastDropTime = Date.now();
 
     function spawnTile() {
       const col = Math.floor(cols / 2);
-      const letter = randomLetter();
+      const letter = queue.shift();
+      queue.push(randomLetter());
+      updateQueueDisplay();
       current = { row: 0, col, letter };
+    }
+
+    function updateQueueDisplay() {
+      queueElement.textContent = queue.join(" ");
     }
 
     function isValidMove(row, col) {
@@ -105,11 +115,11 @@
           if (letter) {
             const x = c * tileSize + tileSize / 2;
             const y = r * tileSize + tileSize / 2;
-            ctx.fillStyle = "#ffd700";
+            ctx.fillStyle = "#333";
             ctx.fillRect(c * tileSize, r * tileSize, tileSize, tileSize);
-            ctx.strokeStyle = "#000";
+            ctx.strokeStyle = "#555";
             ctx.strokeRect(c * tileSize, r * tileSize, tileSize, tileSize);
-            ctx.fillStyle = "#000";
+            ctx.fillStyle = "#fff";
             ctx.fillText(letter, x, y);
           }
         }
@@ -118,11 +128,11 @@
       if (current) {
         const x = current.col * tileSize + tileSize / 2;
         const y = current.row * tileSize + tileSize / 2;
-        ctx.fillStyle = "#ffd700";
+        ctx.fillStyle = "#444";
         ctx.fillRect(current.col * tileSize, current.row * tileSize, tileSize, tileSize);
-        ctx.strokeStyle = "#000";
+        ctx.strokeStyle = "#fff";
         ctx.strokeRect(current.col * tileSize, current.row * tileSize, tileSize, tileSize);
-        ctx.fillStyle = "#000";
+        ctx.fillStyle = "#fff";
         ctx.fillText(current.letter, x, y);
       }
     }
@@ -153,6 +163,7 @@
       }
     });
 
+    updateQueueDisplay();
     gameLoop();
   </script>
 </body>
