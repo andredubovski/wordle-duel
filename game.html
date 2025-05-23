@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Grid Letter Drop Game</title>
+  <style>
+    body, html {
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      height: 100%;
+    }
+    canvas {
+      display: block;
+      background-color: #f0f8ff;
+    }
+    #bag {
+      position: absolute;
+      top: 0;
+      width: 100%;
+      height: 60px;
+      background: #6b4f28;
+      text-align: center;
+      color: white;
+      font-size: 24px;
+      line-height: 60px;
+      z-index: 10;
+    }
+  </style>
+</head>
+<body>
+  <div id="bag">Letter Bag</div>
+  <canvas id="gameCanvas"></canvas>
+  <script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+    canvas.width = width;
+    canvas.height = height;
+
+    const tileSize = 40;
+    const cols = Math.floor(width / tileSize);
+    const rows = Math.floor(height / tileSize);
+    const grid = Array.from({ length: rows }, () => Array(cols).fill(null));
+
+    const frequencyMap = {
+      A: 13, E: 18, I: 12, O: 11, R: 9, T: 9, N: 8, D: 6, S: 6, U: 6,
+      L: 5, G: 4, C: 3, F: 3, H: 3, J: 2, K: 2, M: 3, P: 3, Q: 2,
+      V: 3, W: 3, X: 2, Y: 3, B: 3, Z: 2
+    };
+
+    const letterBag = [];
+    for (const [letter, freq] of Object.entries(frequencyMap)) {
+      for (let i = 0; i < freq; i++) letterBag.push(letter);
+    }
+
+    function randomLetter() {
+      return letterBag[Math.floor(Math.random() * letterBag.length)];
+    }
+
+    let current = null;
+    let dropInterval = 500;
+    let lastDropTime = Date.now();
+
+    function spawnTile() {
+      const col = Math.floor(cols / 2);
+      const letter = randomLetter();
+      current = { row: 0, col, letter };
+    }
+
+    function isValidMove(row, col) {
+      return row >= 0 && row < rows && col >= 0 && col < cols && grid[row][col] === null;
+    }
+
+    function placeTile() {
+      if (current) {
+        grid[current.row][current.col] = current.letter;
+        current = null;
+      }
+    }
+
+    function update() {
+      if (!current) {
+        spawnTile();
+      } else {
+        if (isValidMove(current.row + 1, current.col)) {
+          current.row++;
+        } else {
+          placeTile();
+        }
+      }
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, width, height);
+      ctx.font = "32px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const letter = grid[r][c];
+          if (letter) {
+            const x = c * tileSize + tileSize / 2;
+            const y = r * tileSize + tileSize / 2;
+            ctx.fillStyle = "#ffd700";
+            ctx.fillRect(c * tileSize, r * tileSize, tileSize, tileSize);
+            ctx.strokeStyle = "#000";
+            ctx.strokeRect(c * tileSize, r * tileSize, tileSize, tileSize);
+            ctx.fillStyle = "#000";
+            ctx.fillText(letter, x, y);
+          }
+        }
+      }
+
+      if (current) {
+        const x = current.col * tileSize + tileSize / 2;
+        const y = current.row * tileSize + tileSize / 2;
+        ctx.fillStyle = "#ffd700";
+        ctx.fillRect(current.col * tileSize, current.row * tileSize, tileSize, tileSize);
+        ctx.strokeStyle = "#000";
+        ctx.strokeRect(current.col * tileSize, current.row * tileSize, tileSize, tileSize);
+        ctx.fillStyle = "#000";
+        ctx.fillText(current.letter, x, y);
+      }
+    }
+
+    function gameLoop() {
+      const now = Date.now();
+      if (now - lastDropTime > dropInterval) {
+        update();
+        lastDropTime = now;
+      }
+      draw();
+      requestAnimationFrame(gameLoop);
+    }
+
+    document.addEventListener("keydown", (e) => {
+      if (!current) return;
+      if (e.key === "ArrowLeft") {
+        if (isValidMove(current.row, current.col - 1)) {
+          current.col--;
+        }
+      } else if (e.key === "ArrowRight") {
+        if (isValidMove(current.row, current.col + 1)) {
+          current.col++;
+        }
+      } else if (e.key === "ArrowDown") {
+        update();
+        lastDropTime = Date.now();
+      }
+    });
+
+    gameLoop();
+  </script>
+</body>
+</html>
+
