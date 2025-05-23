@@ -6,66 +6,20 @@
   <title>Grid Letter Drop Game</title>
   <style>
     body, html {
-      margin: 0;
-      padding: 0;
-      overflow: hidden;
-      height: 100%;
-      background-color: #121212;
-      color: white;
-      font-family: sans-serif;
+      margin: 0; padding: 0; overflow: hidden; height: 100%;
+      background: #121212; color: #fff; font-family: sans-serif;
     }
-    canvas {
-      display: block;
-      background-color: #1e1e1e;
-    }
+    canvas { display: block; background: #1e1e1e; }
     #bag {
-      position: absolute;
-      top: 0;
-      width: 100%;
-      height: 60px;
-      background: #333;
-      text-align: center;
-      font-size: 24px;
-      line-height: 60px;
-      z-index: 10;
-    }
-    .controls {
-      position: absolute;
-      bottom: 10px;
-      left: 50%;
-      transform: translateX(-50%);
-      display: flex;
-      gap: 10px;
-      z-index: 10;
-    }
-    .controls button {
-      padding: 10px 20px;
-      font-size: 18px;
-      background-color: #444;
-      color: white;
-      border: none;
-      border-radius: 5px;
-      cursor: pointer;
-    }
-    .controls button:hover {
-      background-color: #666;
+      position: absolute; top: 0; width: 100%; height: 60px;
+      background: #333; text-align: center; font-size: 24px;
+      line-height: 60px; z-index: 10;
     }
     #gameOverMessage {
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-      font-size: 36px;
-      background-color: rgba(0, 0, 0, 0.7);
-      padding: 20px 40px;
-      border-radius: 10px;
-      display: none;
-      z-index: 20;
-    }
-
-    /* —— HIDE CONTROLS ON MOBILE —— */
-    @media (max-width: 768px) {
-      .controls { display: none; }
+      position: absolute; top: 50%; left: 50%;
+      transform: translate(-50%, -50%); font-size: 36px;
+      background: rgba(0,0,0,0.7); padding: 20px 40px;
+      border-radius: 10px; display: none; z-index: 20;
     }
   </style>
 </head>
@@ -76,207 +30,152 @@
     <span id="highScore">High Score: 0</span>
   </div>
   <canvas id="gameCanvas"></canvas>
-  <div class="controls">
-    <button id="leftBtn">←</button>
-    <button id="rotateBtn">⤾</button>
-    <button id="rightBtn">→</button>
-    <button id="dropBtn">↓</button>
-  </div>
   <div id="gameOverMessage">Game Over</div>
 
   <script>
     const canvas = document.getElementById("gameCanvas");
     const ctx    = canvas.getContext("2d");
-    const queueElement     = document.getElementById("queue");
-    const scoreElement     = document.getElementById("score");
-    const highScoreElement = document.getElementById("highScore");
-    const gameOverMessage  = document.getElementById("gameOverMessage");
+    const queueEl= document.getElementById("queue");
+    const scoreEl= document.getElementById("score");
+    const highEl = document.getElementById("highScore");
+    const overEl = document.getElementById("gameOverMessage");
 
-    const width  = window.innerWidth;
-    const height = window.innerHeight;
-    canvas.width  = width;
-    canvas.height = height;
+    const W = window.innerWidth, H = window.innerHeight;
+    canvas.width = W; canvas.height = H;
 
     const tileSize = 40;
-    const cols = Math.floor(width  / tileSize);
-    const rows = 2;   // <-- only two rows
+    const cols     = Math.floor(W / tileSize);
+    const rows     = 2;
+    const offsetY  = H - rows * tileSize;
 
-    // grid holds letters or null
-    const grid = Array.from({ length: rows }, () => Array(cols).fill(null));
-    // colorMap holds per-cell coloring for the bottom row highlight
-    const colorMap = Array.from({ length: rows }, () => Array(cols).fill(null));
+    const grid     = Array.from({length: rows}, () => Array(cols).fill(null));
+    const colorMap = Array.from({length: rows}, () => Array(cols).fill(null));
 
     let score     = 0;
     let highScore = 0;
     let gameOver  = false;
     let pause     = false;
 
-    const frequencyMap = {
-      A:13,E:18,I:12,O:11,R:9,T:9,N:8,D:6,S:6,U:6,
-      L:5,G:4,C:3,F:3,H:3,J:2,K:2,M:3,P:3,Q:2,
-      V:3,W:3,X:2,Y:3,B:3,Z:2
-    };
-    const letterBag = [];
-    for (const [L,f] of Object.entries(frequencyMap))
-      for (let i=0;i<f;i++) letterBag.push(L);
+    const freq = {A:13,E:18,I:12,O:11,R:9,T:9,N:8,D:6,S:6,U:6,
+                  L:5,G:4,C:3,F:3,H:3,J:2,K:2,M:3,P:3,Q:2,
+                  V:3,W:3,X:2,Y:3,B:3,Z:2};
+    const bag = [];
+    for (let L in freq) for (let i=0; i<freq[L]; i++) bag.push(L);
 
     function randomLetter() {
-      return letterBag[Math.floor(Math.random()*letterBag.length)];
+      return bag[Math.floor(Math.random()*bag.length)];
     }
 
-    let queue   = Array.from({ length: 12 }, () => randomLetter());
+    let queue   = Array.from({length:12}, ()=>randomLetter());
     let current = null;
     let dropInterval = 500;
     let lastDropTime = Date.now();
 
-    // load SOWPODS
     let dictionary = new Set();
     fetch('sowpods.txt')
-      .then(r => r.text())
-      .then(txt => {
-        txt.split('\n').forEach(w=>{
-          if (w.trim()) dictionary.add(w.trim().toUpperCase());
-        });
-      });
+      .then(r=>r.text())
+      .then(txt=> txt.split('\n')
+                     .map(w=>w.trim().toUpperCase())
+                     .filter(w=>w).forEach(w=>dictionary.add(w)));
 
     function updateQueueDisplay() {
-      queueElement.textContent = queue.join(" ");
+      queueEl.textContent = queue.join(" ");
     }
 
     function spawnTile() {
       const col = Math.floor(cols/2);
-      if (!isValidMove(0, col)) {
-        // no room to spawn → true game over
-        gameOver = true;
-        gameOverMessage.style.display = 'block';
-        return;
-      }
-      const letter = queue.shift();
+      current = { y: 0, col, letter: queue.shift() };
       queue.push(randomLetter());
       updateQueueDisplay();
-      current = { row:0, col, letter };
     }
 
-    function isValidMove(r,c) {
-      return r>=0 && r<rows && c>=0 && c<cols && grid[r][c]===null;
-    }
-
-    function placeTile() {
-      grid[current.row][current.col] = current.letter;
+    function placeInGrid(r) {
+      grid[r][current.col] = current.letter;
+      const landed = r;
       current = null;
-    }
-
-    function scoreAndMarkBottomRow() {
-      const y = rows - 1;
-      const row = grid[y];
-      let groupStart = null;
-      // scan for letter runs
-      for (let x=0; x<=cols; x++) {
-        const hasLetter = x<cols && row[x];
-        if (hasLetter && groupStart===null) {
-          groupStart = x;
-        }
-        if ((!hasLetter || x===cols) && groupStart!==null) {
-          const end = x-1;
-          const word = row.slice(groupStart, end+1).join('');
-          const valid = word.length>=3 && dictionary.has(word);
-          if (valid) {
-            score += (word.length - 2);
-            if (score>highScore) highScore = score;
-          }
-          // color each letter cell
-          for (let i=groupStart; i<=end; i++) {
-            colorMap[y][i] = valid ? 'green' : 'red';
-          }
-          groupStart = null;
-        }
-      }
-      // update UI
-      scoreElement.textContent     = 'Score: ' + score;
-      highScoreElement.textContent = 'High Score: ' + highScore;
-    }
-
-    function slideBottomRow() {
-      grid.splice(rows-1, 1);
-      colorMap.splice(rows-1, 1);
-      grid.unshift(Array(cols).fill(null));
-      colorMap.unshift(Array(cols).fill(null));
+      if (landed === 0) handleRoundEnd();
     }
 
     function handleRoundEnd() {
       pause = true;
-      scoreAndMarkBottomRow();
-      // give a brief moment to see the coloring
-      setTimeout(()=>{
-        slideBottomRow();
+      const y = rows - 1, row = grid[y];
+      let start = null;
+      for (let x = 0; x <= cols; x++) {
+        const has = x < cols && row[x];
+        if (has && start === null) start = x;
+        if ((!has || x === cols) && start !== null) {
+          const end = x - 1;
+          const w = row.slice(start, end + 1).join('');
+          const ok = w.length >= 3 && dictionary.has(w);
+          if (ok) score += w.length - 2, highScore = Math.max(highScore, score);
+          for (let i = start; i <= end; i++) colorMap[y][i] = ok ? 'green' : 'red';
+          start = null;
+        }
+      }
+      scoreEl.textContent = 'Score: ' + score;
+      highEl.textContent  = 'High Score: ' + highScore;
+
+      setTimeout(() => {
+        grid.splice(rows-1,1); colorMap.splice(rows-1,1);
+        grid.unshift(Array(cols).fill(null));
+        colorMap.unshift(Array(cols).fill(null));
         pause = false;
       }, 800);
     }
 
     function update() {
       if (gameOver || pause) return;
+      if (!current) { spawnTile(); return; }
 
-      if (!current) {
-        spawnTile();
+      const nextY = current.y + tileSize;
+      if (nextY < offsetY) {
+        current.y = nextY;
       } else {
-        // try to go down
-        if (isValidMove(current.row+1, current.col)) {
-          current.row++;
+        const rel = nextY - offsetY;
+        const relRow = Math.floor(rel / tileSize);
+        if (relRow >= rows) {
+          placeInGrid(rows-1);
+        } else if (grid[relRow][current.col] === null) {
+          current.y = nextY;
         } else {
-          // would land on an occupied cell:
-          if (current.row === 0) {
-            // hit the second row → end of round
-            placeTile();
-            handleRoundEnd();
-          } else {
-            // normal landing onto bottom row
-            placeTile();
-          }
+          placeInGrid(relRow - 1);
         }
       }
     }
 
     function draw() {
-      ctx.clearRect(0,0,width,height);
+      ctx.clearRect(0,0,W,H);
       ctx.font = "32px sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
 
-      // draw grid cells
+      // grid
       for (let r=0; r<rows; r++) {
         for (let c=0; c<cols; c++) {
-          const letter = grid[r][c];
-          // background color: highlight if colorMap set
-          if (colorMap[r][c]) {
-            ctx.fillStyle = colorMap[r][c];
-          } else {
-            ctx.fillStyle = letter ? "#333" : "#1e1e1e";
-          }
-          const x = c*tileSize, y = r*tileSize;
+          const x = c*tileSize, y = offsetY + r*tileSize;
+          ctx.fillStyle = colorMap[r][c] || (grid[r][c] ? "#333" : "#1e1e1e");
           ctx.fillRect(x,y,tileSize,tileSize);
-          ctx.strokeStyle = "#444";
+          ctx.strokeStyle="#444";
           ctx.beginPath();
-          ctx.moveTo(x,y);
-          ctx.lineTo(x,y+tileSize);
+          ctx.moveTo(x,y); ctx.lineTo(x,y+tileSize);
           ctx.stroke();
-          ctx.strokeStyle = "#555";
+          ctx.strokeStyle="#555";
           ctx.strokeRect(x,y,tileSize,tileSize);
-          if (letter) {
-            ctx.fillStyle = "#fff";
-            ctx.fillText(letter, x+tileSize/2, y+tileSize/2);
+          if (grid[r][c]) {
+            ctx.fillStyle="#fff";
+            ctx.fillText(grid[r][c], x+tileSize/2, y+tileSize/2);
           }
         }
       }
 
-      // draw the falling tile
+      // falling
       if (current) {
-        const x = current.col * tileSize;
-        const y = current.row * tileSize;
-        ctx.fillStyle = "#444";
+        const x = current.col*tileSize, y = current.y;
+        ctx.fillStyle="#444";
         ctx.fillRect(x,y,tileSize,tileSize);
-        ctx.strokeStyle = "#fff";
+        ctx.strokeStyle="#fff";
         ctx.strokeRect(x,y,tileSize,tileSize);
-        ctx.fillStyle = "#fff";
+        ctx.fillStyle="#fff";
         ctx.fillText(current.letter, x+tileSize/2, y+tileSize/2);
       }
     }
@@ -291,22 +190,20 @@
       requestAnimationFrame(gameLoop);
     }
 
-    // keyboard controls still work on desktop
-    function moveLeft()  { if (current && isValidMove(current.row, current.col-1)) current.col--; }
-    function moveRight() { if (current && isValidMove(current.row, current.col+1)) current.col++; }
-    function softDrop()  { update(); lastDropTime = Date.now(); }
-    function hardDrop()  { placeTile(); lastDropTime = Date.now(); }
-
-    document.getElementById("leftBtn").addEventListener("click",  moveLeft);
-    document.getElementById("rightBtn").addEventListener("click", moveRight);
-    document.getElementById("dropBtn").addEventListener("click",  softDrop);
-    document.getElementById("rotateBtn").addEventListener("click", hardDrop);
+    // keyboard control only
     document.addEventListener("keydown", e => {
       if (!current || gameOver) return;
-      if (e.key==="ArrowLeft")  moveLeft();
-      if (e.key==="ArrowRight") moveRight();
-      if (e.key==="ArrowDown")  softDrop();
-      if (e.key==="ArrowUp")    hardDrop();
+      if (e.key === "ArrowLeft" && current.col > 0) {
+        current.col--;
+      } else if (e.key === "ArrowRight" && current.col < cols - 1) {
+        current.col++;
+      } else if (e.key === "ArrowDown") {
+        update(); lastDropTime = Date.now();
+      } else if (e.key === "ArrowUp") {
+        // hard drop
+        while (current) update();
+        lastDropTime = Date.now();
+      }
     });
 
     updateQueueDisplay();
