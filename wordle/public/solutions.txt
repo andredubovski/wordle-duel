@@ -1,0 +1,1 @@
+/home/dubovski/somerd.in/wordle/solutions.txt

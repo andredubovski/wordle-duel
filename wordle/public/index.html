@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>1v1 Wordle</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main>
+    <section id="lobby">
+	    <h1>1v1 Wordle</h1>
+	    <p>invite a friend - there is no AI opponent</p>
+      <div class="row">
+        <input id="name" placeholder="ur name" maxlength="20">
+	</div><div class="row" style="margin-top: 20px">
+	<button id="create">new game</button>
+      </div>
+      <div class="row">
+	</div>
+	<div class="row" style="margin-top:30px">
+        <input id="roomCode" placeholder="room id#" maxlength="3">
+        <button id="join">join room</button>
+	</div>
+      </div>
+      <div id="lobbyMsg" class="msg"></div>
+
+      <p>thank you for play-testing to</p>
+      <ul>
+	<li>you!</li>
+	<li>Давидик</li>
+        <li>Nat and Misha</li>
+        <li>Frankie and Russell</li>
+	<li>My Raspberry Pi</li>
+        <li>Zach  Gamble</li>
+        <li>Rebecca Celsi</li>
+	<li><a style="color:#9AC2BD" href="https://bencelsi.github.io/bens-website/bens-website.html">Ben Celsi</a></li>
+	<li><a style="color:#BDC29a" href="https://www.youtube.com/watch?v=ULpNiZU2tpg&t=6s&pp=ygUYd2lsbCBtb3JyaXNvbiBtYXJibGUgcnVu">Motor Man</a></li>
+        <li>Drew Conkey</li>
+	<li>Stina</li>
+	<li><a style="color:#C2BD9a" href="http://dakche.github.io">Dak</a></li>
+        <li>Maya and Kim</li>
+        <li>Swangin and Burt</li>
+	<li>Andre Dubovski - the vibecoder of this page. He is sorry that mistakes were made.</li>
+      </ul>
+    </section>
+
+    <section id="game" class="hidden">
+      <div class="topbar">
+        <div>Room: <span id="codeLbl"></span></div>
+        <div>You: <span id="youName"></span></div>
+        <div>Opponent: <span id="oppName"></span></div>
+      </div>
+
+      <div class="panel">
+        <h2>Pick your opponent’s secret</h2>
+        <div class="row">
+          <input id="pickInput" placeholder="5-letter word" maxlength="5">
+          <button id="pickBtn">Lock In</button>
+        </div>
+        <div id="pickStatus" class="msg"></div>
+      </div>
+
+      <!-- Two-column boards wrapper -->
+      <div class="boards">
+        <div class="board">
+          <h3>Your Guesses vs Opponent’s Secret</h3>
+          <div id="yourGrid" class="grid"></div>
+        </div>
+
+        <div class="board">
+          <h3>Opponent’s Guesses (spectate)</h3>
+          <div id="oppGrid" class="grid"></div>
+        </div>
+      </div>
+      
+      <div id="keyboard" class="kb"></div>
+
+      <div id="gameOver" class="hidden panel"></div>
+        <button id="rematchBtn" class="hidden">Rematch</button>
+    </section>
+  </main>
+
+  <!-- Hidden IME input for mobile keyboards -->
+  <input id="mobileIme" aria-hidden="true"
+         inputmode="latin" autocomplete="off" autocorrect="off"
+         autocapitalize="characters" spellcheck="false">
+
+  <script src="client.js"></script>
+</body>
+</html>
