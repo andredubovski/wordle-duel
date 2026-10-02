@@ -10,6 +10,7 @@ import http from "http";
 import express from "express";
 import { WebSocketServer } from "ws";
 import crypto from "crypto";
+import { handleConnection as handleDotsConnection } from "../dots/game.mjs";
 
 const __dirname = path.resolve();
 
@@ -156,9 +157,20 @@ function broadcast(room, msg) {
 }
 
 const app = express();
-app.use(express.static(path.join(__dirname, "public")));
+// Landing page at "/", each game under its own path.
+app.use("/wordle", express.static(path.join(__dirname, "public")));
+app.use("/dots", express.static(path.join(__dirname, "..", "dots", "public")));
+app.use("/pong", express.static(path.join(__dirname, "..", "pong", "public")));
+app.use(express.static(path.join(__dirname, "..", "home")));
 const server = http.createServer(app);
-const wss = new WebSocketServer({ server });
+// Sockets on /dots go to the dots game; everything else is wordle.
+const wss = new WebSocketServer({ noServer: true });
+const dotsWss = new WebSocketServer({ noServer: true });
+dotsWss.on("connection", handleDotsConnection);
+server.on("upgrade", (req, socket, head) => {
+  const target = req.url.startsWith("/dots") ? dotsWss : wss;
+  target.handleUpgrade(req, socket, head, ws => target.emit("connection", ws, req));
+});
 
 wss.on("connection", (ws) => {
   const playerId = crypto.randomUUID();

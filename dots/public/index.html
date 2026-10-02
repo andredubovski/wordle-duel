@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>1v1 Dots</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main>
+    <p class="back"><a href="/">&larr; all games</a></p>
+
+    <section id="lobby">
+      <h1>1v1 Dots <small>точки · kropki</small></h1>
+      <p>invite a friend - there is no AI opponent</p>
+      <div class="row">
+        <input id="name" placeholder="ur name" maxlength="20">
+      </div>
+      <div class="row">
+        <button id="create">new game</button>
+      </div>
+      <div class="row">
+        <input id="roomCode" placeholder="room id#" maxlength="3">
+        <button id="join">join room</button>
+      </div>
+      <div id="lobbyMsg" class="msg"></div>
+
+      <h2>how to play</h2>
+      <ul class="rules">
+        <li>Take turns putting a dot on any free intersection. The board never ends &mdash; drag or scroll to move around it.</li>
+        <li>Close a chain of your dots &mdash; joined sideways, up/down or diagonally &mdash; around your opponent's dots to capture them.</li>
+        <li>Captured dots are dead: they can't help surround anything, and nobody can play inside a captured area.</li>
+        <li>A dot placed inside an area your opponent has already fenced off gets captured straight away, unless it makes a capture itself.</li>
+        <li>The game ends when both players agree to stop (or someone resigns). Most captured dots wins.</li>
+      </ul>
+    </section>
+
+    <section id="game" class="hidden">
+      <div class="bar">
+        <div class="player"><span class="dot p1"></span><span id="name1"></span><b id="score1">0</b></div>
+        <div class="player"><b id="score2">0</b><span id="name2"></span><span class="dot p2"></span></div>
+      </div>
+      <div id="status"></div>
+
+      <div id="invite" class="panel hidden">
+        room <b id="codeLbl"></b> &mdash; send a friend this link:
+        <div class="row"><input id="shareLink" readonly><button id="copy">copy</button></div>
+      </div>
+
+      <div id="boardWrap"><canvas id="board"></canvas></div>
+      <div class="row view">
+        <button id="zoomOut" aria-label="zoom out">&minus;</button>
+        <button id="zoomIn" aria-label="zoom in">+</button>
+        <button id="toLast">last move</button>
+        <span class="msg">drag or scroll to move around</span>
+      </div>
+
+      <div class="row controls">
+        <button id="offerEnd">offer to end</button>
+        <button id="resign">resign</button>
+        <button id="rematch" class="hidden">rematch</button>
+      </div>
+      <div id="gameMsg" class="msg"></div>
+    </section>
+  </main>
+
+  <script src="client.js"></script>
+</body>
+</html>
