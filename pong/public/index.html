@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>ponG</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main>
+    <p class="back"><a href="/">&larr; all games</a></p>
+    <h1>ponG <small>pong, but with gravity</small></h1>
+
+    <div class="row modes">
+      <button id="modeAi" class="on">vs computer</button>
+      <button id="mode2p">2 players</button>
+    </div>
+
+    <div id="fieldWrap"><canvas id="field"></canvas></div>
+
+    <div class="tune">
+      <label>
+        <span>gravity <b id="gVal"></b></span>
+        <input id="g" type="range" min="0" max="1500" step="50">
+      </label>
+      <label>
+        <span>spring k <b id="kVal"></b></span>
+        <input id="k" type="range" min="0" max="100" step="1">
+      </label>
+      <button id="reset">defaults</button>
+    </div>
+
+    <h2>how to play</h2>
+    <ul class="rules">
+      <li>The ball falls in parabolas and bounces off the floor and ceiling. First to 7 wins.</li>
+      <li>Each paddle rides on a spring. A soft spring swallows the ball for longer &mdash; whatever your paddle does while it's sunk in carries over to the ball. A stiff spring flicks it straight back.</li>
+      <li>Hitting near the end of the paddle angles the shot up or down.</li>
+      <li><b>vs computer:</b> W/S or &uarr;/&darr;. <b>2 players:</b> left W/S, right &uarr;/&darr;. On a phone, drag on your half of the field.</li>
+      <li>Space or tap to start, P or Esc to pause.</li>
+    </ul>
+  </main>
+
+  <script src="game.js"></script>
+</body>
+</html>
